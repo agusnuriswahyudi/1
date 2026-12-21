@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Gift Printer Overlay</title>
+  <link rel="icon" href="data:," />
+  <style>
+    :root {
+      --bg: #0c0f14;
+      --panel: #151a22;
+      --border: #2a3342;
+      --text: #eef3f8;
+      --muted: #8ea0b5;
+      --accent: #22c55e;
+      --big: #f59e0b;
+      --vip: #ec4899;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #18202c, var(--bg) 70%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px;
+      overflow-x: hidden;
+    }
+    .topbar {
+      width: 100%;
+      max-width: 820px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(21, 26, 34, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+    }
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #ef4444;
+    }
+    .dot.ok { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+    input, button {
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 13px;
+      padding: 7px 11px;
+    }
+    input {
+      background: #0d1117;
+      color: var(--text);
+      width: 190px;
+    }
+    button {
+      background: #1f2937;
+      color: var(--text);
+      cursor: pointer;
+    }
+    button:hover { filter: brightness(1.12); }
+
+    .stage {
+      width: 100%;
+      max-width: 520px;
+      margin: 22px auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .printer-head {
+      width: 100%;
+      background: linear-gradient(90deg, #27303f, #475569, #27303f);
+      border: 2px solid #64748b;
+      border-radius: 14px;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      z-index: 3;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+    }
+    .slot {
+      width: 88%;
+      height: 12px;
+      background: #07090d;
+      border-radius: 0 0 10px 10px;
+      z-index: 2;
+    }
+    .paper-viewport {
+      width: 84%;
+      min-height: 310px;
+      background: #f8fafc;
+      color: #0f172a;
+      border-radius: 0 0 12px 12px;
+      padding: 16px;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.5);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow: hidden;
+    }
+    .ticket {
+      border: 2px dashed #334155;
+      border-radius: 10px;
+      padding: 12px 14px;
+      background: #ffffff;
+      animation: printSlide 0.35s ease-out;
+    }
+    .ticket.big { border-color: var(--big); background: #fffbeb; }
+    .ticket.vip { border-color: var(--vip); background: #fdf2f8; }
+    .ticket-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #475569;
+    }
+    .ticket-user { font-size: 20px; font-weight: 800; margin-top: 4px; }
+    .ticket-sub { font-size: 13px; color: #334155; margin-top: 2px; }
+
+    @keyframes printSlide {
+      from { transform: translateY(-36px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .testbar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .btn-big { border-color: var(--big); }
+    .btn-vip { border-color: var(--vip); }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="status">
+      <span id="dot" class="dot"></span>
+      <span id="statusText">Menghubungkan...</span>
+    </div>
+    <div class="controls">
+      <input id="roomInput" type="text" placeholder="nama-room" />
+      <button id="connectBtn" type="button">Hubungkan</button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="printer-head">
+      <span>3D PRINTER OVERLAY</span>
+      <span id="queueLabel">QUEUE: 0</span>
+    </div>
+    <div class="slot"></div>
+    <div id="paper" class="paper-viewport">
+      <div style="color:#64748b;font-size:13px;text-align:center;margin-top:90px;">
+        Menunggu event Follow / Gift dari ntfy.sh...
+      </div>
+    </div>
+  </div>
+
+  <div class="testbar">
+    <button type="button" onclick="enqueueEvent({event:'follow',data:{nickname:'TesFollow'}})">Tes Follow</button>
+    <button type="button" onclick="enqueueEvent({event:'gift',data:{nickname:'TesPrint',giftName:'Mawar',diamondCount:1,repeatEnd:true}})">Tes Print</button>
+    <button type="button" class="btn-big" onclick="enqueueEvent({event:'gift',data:{nickname:'TesBig',giftName:'Beruang',diamondCount:30,repeatEnd:true}})">Tes Big</button>
+    <button type="button" class="btn-vip" onclick="enqueueEvent({event:'gift',data:{nickname:'TesVIP',giftName:'Naga',diamondCount:120,repeatEnd:true}})">Tes VIP</button>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    const defaultRoom = (params.get("room") || "anur-printer-9x7k").trim();
+    const roomInput = document.getElementById("roomInput");
+    const connectBtn = document.getElementById("connectBtn");
+    const dot = document.getElementById("dot");
+    const statusText = document.getElementById("statusText");
+    const paper = document.getElementById("paper");
+    const queueLabel = document.getElementById("queueLabel");
+
+    roomInput.value = defaultRoom;
+
+    let ws = null;
+    let reconnectTimer = null;
+    let manualClose = false;
+    const queue = [];
+    let isPrinting = false;
+    let hasPrinted = false;
+    const seenIds = new Set();
+
+    function setStatus(ok, text) {
+      dot.classList.toggle("ok", ok);
+      statusText.textContent = text;
+    }
+
+    function normalizePayload(obj) {
+      if (!obj || typeof obj !== "object") return null;
+      if (obj.event === "follow" || obj.event === "gift") {
+        return { event: obj.event, data: obj.data || {} };
+      }
+      if (obj.type === "follow" || obj.type === "gift") {
+        return { event: obj.type, data: obj.data || obj };
+      }
+      return null;
+    }
+
+    function handleNtfyRaw(rawText) {
+      let outer;
+      try {
+        outer = JSON.parse(rawText);
+      } catch {
+        return;
+      }
+      if (!outer || outer.event !== "message") return;
+
+      if (outer.id) {
+        if (seenIds.has(outer.id)) return;
+        seenIds.add(outer.id);
+        if (seenIds.size > 500) {
+          const first = seenIds.values().next().value;
+          seenIds.delete(first);
+        }
+      }
+
+      let inner = outer.message;
+      if (typeof inner === "string") {
+        try {
+          inner = JSON.parse(inner);
+        } catch {
+          return;
+        }
+      }
+
+      const payload = normalizePayload(inner);
+      if (payload) enqueueEvent(payload);
+    }
+
+    function enqueueEvent(payload) {
+      const norm = normalizePayload(payload);
+      if (!norm) return;
+
+      const diamonds = Number(norm.data.diamondCount || norm.data.coins || 0);
+      let tier = "print";
+      if (norm.event === "follow") tier = "follow";
+      else if (diamonds >= 99) tier = "vip";
+      else if (diamonds >= 30) tier = "big";
+
+      // VIP & Big diprioritaskan di depan antrean
+      if (tier === "vip" || tier === "big") {
+        queue.unshift({ ...norm, tier, diamonds });
+      } else {
+        queue.push({ ...norm, tier, diamonds });
+      }
+      updateQueueLabel();
+      processQueue();
+    }
+
+    function updateQueueLabel() {
+      queueLabel.textContent = `QUEUE: ${queue.length}`;
+    }
+
+    function processQueue() {
+      if (isPrinting || queue.length === 0) return;
+      isPrinting = true;
+      const item = queue.shift();
+      updateQueueLabel();
+
+      if (!hasPrinted) {
+        paper.innerHTML = "";
+        hasPrinted = true;
+      }
+
+      const nick = String(item.data.nickname || item.data.user || "Penonton");
+      const gift = String(item.data.giftName || "Gift");
+
+      const ticket = document.createElement("div");
+      ticket.className = `ticket ${item.tier}`;
+
+      const badge =
+        item.tier === "follow" ? "FOLLOW" :
+        item.tier === "vip" ? `VIP • ${item.diamonds} COIN` :
+        item.tier === "big" ? `BIG • ${item.diamonds} COIN` :
+        `PRINT • ${Math.max(1, item.diamonds)} COIN`;
+
+      const detail =
+        item.tier === "follow"
+          ? "Mulai mengikuti LIVE"
+          : `Mengirim ${gift}`;
+
+      ticket.innerHTML = `
+        <div class="ticket-top"><span>${badge}</span><span>${new Date().toLocaleTimeString("id-ID")}</span></div>
+        <div class="ticket-user">${escapeHtml(nick)}</div>
+        <div class="ticket-sub">${escapeHtml(detail)}</div>
+      `;
+
+      paper.prepend(ticket);
+      while (paper.children.length > 5) {
+        paper.removeChild(paper.lastElementChild);
+      }
+
+      setTimeout(() => {
+        isPrinting = false;
+        processQueue();
+      }, 900);
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function connectRoom(room) {
+      const clean = (room || "").trim();
+      if (!clean) return;
+
+      clearTimeout(reconnectTimer);
+      manualClose = true;
+      if (ws) {
+        try { ws.close(); } catch {}
+      }
+
+      const url = `wss://ntfy.sh/${encodeURIComponent(clean)}/ws`;
+      setStatus(false, `Menghubungkan ke ${clean}...`);
+      manualClose = false;
+
+      ws = new WebSocket(url);
+      ws.onopen = () => {
+        setStatus(true, `Terhubung (${clean})`);
+      };
+      ws.onmessage = (ev) => {
+        handleNtfyRaw(ev.data);
+      };
+      ws.onerror = () => {
+        setStatus(false, `Error WS (${clean})`);
+      };
+      ws.onclose = () => {
+        setStatus(false, `Terputus (${clean})`);
+        if (!manualClose) {
+          reconnectTimer = setTimeout(() => connectRoom(clean), 2500);
+        }
+      };
+    }
+
+    connectBtn.addEventListener("click", () => {
+      const r = roomInput.value.trim();
+      if (!r) return;
+      const nextUrl = new URL(location.href);
+      nextUrl.searchParams.set("room", r);
+      history.replaceState(null, "", nextUrl.toString());
+      connectRoom(r);
+    });
+
+    connectRoom(defaultRoom);
+  </script>
+</body>
+</html>
